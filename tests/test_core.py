@@ -68,6 +68,11 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(PolicyError): v.run([sys.executable, "-c", "print(1)"], ["A"])
             with self.assertRaises(PolicyError): v.http("GET", "https://example.invalid/", names=["A"])
 
+    def test_https_only_rejects_plain_http(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "v.json"; v = Vault.create(path, "pw")
+            with self.assertRaises(PolicyError): v.http("GET", "http://127.0.0.1/", https_only=True)
+
     def test_policy_ttl_expires(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "v.json"; v = Vault.create(path, "pw")

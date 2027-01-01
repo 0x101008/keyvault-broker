@@ -6,7 +6,7 @@ from .core import DEFAULT_PATH, Vault, VaultError
 TOOLS = [
  {"name":"list_secrets","description":"List secret metadata. Values are never returned.","inputSchema":{"type":"object","properties":{}}},
  {"name":"exec","description":"Run a command with selected secrets injected into its child environment. Output is redacted.","inputSchema":{"type":"object","properties":{"command":{"type":"array","items":{"type":"string"}},"secrets":{"type":"array","items":{"type":"string"}},"confirm":{"type":"boolean"},"timeout":{"type":"number"},"cwd":{"type":"string"},"env_allowlist":{"type":"array","items":{"type":"string"}}},"required":["command"]}},
- {"name":"http","description":"Proxy an HTTP request with {{secret:NAME}} templates. Responses are redacted.","inputSchema":{"type":"object","properties":{"method":{"type":"string"},"url":{"type":"string"},"headers":{"type":"object"},"body":{},"secrets":{"type":"array","items":{"type":"string"}},"timeout":{"type":"number"}},"required":["method","url"]}},
+ {"name":"http","description":"Proxy an HTTP request with {{secret:NAME}} templates. Responses are redacted.","inputSchema":{"type":"object","properties":{"method":{"type":"string"},"url":{"type":"string"},"headers":{"type":"object"},"body":{},"secrets":{"type":"array","items":{"type":"string"}},"timeout":{"type":"number"},"https_only":{"type":"boolean"}},"required":["method","url"]}},
  {"name":"audit_tail","description":"Read redacted audit records.","inputSchema":{"type":"object","properties":{"limit":{"type":"integer"}}}},
  {"name":"help","description":"Show safe usage information.","inputSchema":{"type":"object","properties":{}}}
 ]
@@ -38,7 +38,7 @@ def dispatch(method, params):
                                    float(args.get("timeout", 120)), args.get("cwd"), args.get("env_allowlist"))
         return _json_result({"exit_code":code,"stdout":out,"stderr":err})
     if name == "http":
-        status, headers, body = vault.http(args["method"], args["url"], args.get("headers"), args.get("body"), args.get("secrets"), float(args.get("timeout", 30)))
+        status, headers, body = vault.http(args["method"], args["url"], args.get("headers"), args.get("body"), args.get("secrets"), float(args.get("timeout", 30)), bool(args.get("https_only", False)))
         return _json_result({"status":status,"headers":headers,"body":body})
     raise VaultError("unknown tool")
 

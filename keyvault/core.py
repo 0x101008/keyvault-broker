@@ -294,8 +294,11 @@ class Vault:
             return 124, out, err
 
     def http(self, method: str, url: str, headers: Mapping[str, str] | None = None, body: Any = None,
-             names: Sequence[str] | None = None, timeout: float = 30) -> tuple[int, dict[str, str], str]:
+             names: Sequence[str] | None = None, timeout: float = 30,
+             https_only: bool = False) -> tuple[int, dict[str, str], str]:
         self._load()
+        if https_only and urllib.parse.urlsplit(url).scheme.lower() != "https":
+            raise PolicyError("HTTPS is required for this request")
         templates = [url, headers or {}, body]
         inferred: list[str] = []
         for item in templates:

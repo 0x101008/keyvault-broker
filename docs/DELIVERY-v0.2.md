@@ -4,7 +4,7 @@ Date: 2027-01-01
 
 ## Automated checks
 
-`python -m unittest discover -v` completed with **26 passed** and no failures.
+`python -m unittest discover -v` completed with **27 passed** and no failures.
 Coverage includes encrypted round trips, wrong passwords, policy rejection,
 TTL expiry, URL/base64/hex redaction, cwd and environment allowlists, audit
 tamper detection, encrypted export, CLI lifecycle, six harness installers, and

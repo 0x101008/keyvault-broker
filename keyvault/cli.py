@@ -48,7 +48,7 @@ def build_parser():
     sub.add_parser("init", help="create an encrypted vault if it does not exist")
     sub.add_parser("doctor", help="check vault, permissions, audit chain, and MCP availability")
     run = sub.add_parser("run"); run.add_argument("--secret", action="append", dest="secrets"); run.add_argument("--confirm", action="store_true"); run.add_argument("--timeout", type=float, default=120); run.add_argument("--cwd"); run.add_argument("--env", action="append", dest="env_allowlist"); run.add_argument("command", nargs=argparse.REMAINDER)
-    http = sub.add_parser("http"); http.add_argument("method"); http.add_argument("url"); http.add_argument("--header", action="append", default=[]); http.add_argument("--body"); http.add_argument("--secret", action="append", dest="secrets"); http.add_argument("--timeout", type=float, default=30)
+    http = sub.add_parser("http"); http.add_argument("method"); http.add_argument("url"); http.add_argument("--header", action="append", default=[]); http.add_argument("--body"); http.add_argument("--secret", action="append", dest="secrets"); http.add_argument("--timeout", type=float, default=30); http.add_argument("--https-only", action="store_true")
     audit = sub.add_parser("audit"); audit.add_argument("subaction", nargs="?", choices=["verify"]); audit.add_argument("--tail", type=int, default=20)
     sub.add_parser("mcp", help="run the stdio MCP server")
     unlock = sub.add_parser("unlock", help="store the current-user DPAPI auto-unlock token")
@@ -177,7 +177,7 @@ def main(argv=None):
             sys.stdout.write(out); sys.stderr.write(err); return code
         elif args.action == "http":
             headers = dict(x.split("=", 1) for x in args.header if "=" in x)
-            status, out_headers, body = _vault(args).http(args.method, args.url, headers, args.body, args.secrets, args.timeout)
+            status, out_headers, body = _vault(args).http(args.method, args.url, headers, args.body, args.secrets, args.timeout, args.https_only)
             print(json.dumps({"status": status, "headers": out_headers, "body": body}, ensure_ascii=False)); return 0 if status < 400 else 1
     except (VaultError, ValueError) as exc:
         print(f"kv: {exc}", file=sys.stderr); return 2

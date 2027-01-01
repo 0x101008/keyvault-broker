@@ -60,3 +60,5 @@ Inspect and update policy without touching the value.
 kv policy show API_TOKEN
 kv policy set API_TOKEN --no-allow-exec --domain api.example.com --ttl 3600
 ```
+
+For outbound requests, pass `--https-only` to `kv http` or set `https_only: true` in the MCP `http` call when a policy requires TLS.
