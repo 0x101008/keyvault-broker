@@ -2,6 +2,7 @@ from __future__ import annotations
 import argparse, getpass, json, os, sys
 from pathlib import Path
 from .core import DEFAULT_PATH, Vault, VaultError
+from .installer import SUPPORTED_HARNESSES, install as install_harness, validate_plugin
 
 def _vault(args, create=False):
     path = Path(args.vault or DEFAULT_PATH)
@@ -23,6 +24,15 @@ def build_parser():
     http = sub.add_parser("http"); http.add_argument("method"); http.add_argument("url"); http.add_argument("--header", action="append", default=[]); http.add_argument("--body"); http.add_argument("--secret", action="append", dest="secrets"); http.add_argument("--timeout", type=float, default=30)
     audit = sub.add_parser("audit"); audit.add_argument("--tail", type=int, default=20)
     sub.add_parser("rotate")
+    plugin = sub.add_parser("plugin", help="install KeyVault MCP integration")
+    plugin_sub = plugin.add_subparsers(dest="plugin_action", required=True)
+    pin = plugin_sub.add_parser("install", help="configure a supported AI harness")
+    pin.add_argument("--harness", required=True, choices=SUPPORTED_HARNESSES)
+    pin.add_argument("--home", type=Path, help="home directory used for config (testing or portable installs)")
+    pin.add_argument("--command", default="python", help="Python executable used to launch keyvault.mcp")
+    pin.add_argument("--vault-path", help="vault path passed to the MCP server")
+    pin.add_argument("--dry-run", action="store_true", help="show the planned change without writing")
+    plugin_sub.add_parser("validate", help="validate the Claude plugin package")
     return p
 
 def main(argv=None):
@@ -36,6 +46,15 @@ def main(argv=None):
         elif args.action == "list": print(json.dumps(_vault(args).list_public(), ensure_ascii=False, indent=2))
         elif args.action == "audit": print(json.dumps(_vault(args).audit_tail(args.tail), ensure_ascii=False, indent=2))
         elif args.action == "rotate": print("Rotation is performed by setting each secret with kv set")
+        elif args.action == "plugin":
+            if args.plugin_action == "install":
+                result = install_harness(args.harness, home=args.home, command=args.command,
+                                         vault_path=args.vault_path, dry_run=args.dry_run)
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+            elif args.plugin_action == "validate":
+                result = validate_plugin()
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0 if result["valid"] else 2
         elif args.action == "run":
             command = args.command
             if command and command[0] == "--": command = command[1:]
