@@ -42,6 +42,11 @@ class InstallerTests(unittest.TestCase):
         result = validate_plugin()
         self.assertTrue(result["valid"], result["errors"])
 
+    def test_all_supported_harnesses_render(self):
+        for harness in ("claude", "codex", "cursor", "opencode", "copilot", "generic"):
+            rendered = render_config(harness, "", vault_path="/tmp/fake-vault.json")
+            self.assertIn("keyvault", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()

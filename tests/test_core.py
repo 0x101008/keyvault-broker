@@ -87,6 +87,13 @@ class CoreTests(unittest.TestCase):
             row = v.list_public()[0]
             self.assertFalse(row["allow_http"]); self.assertNotIn("metadata-secret", json.dumps(row))
 
+    def test_policy_public_aliases(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "v.json"; v = Vault.create(path, "pw"); v.add("A", "alias-secret-123456", commands=["git"], domains=["example.com"])
+            row = v.list_public()[0]
+            self.assertEqual(row["allowed_commands"], ["git"])
+            self.assertEqual(row["allowed_hosts"], ["example.com"])
+
     def test_exec_cwd_and_env_allowlist(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); path = root / "v.json"; v = Vault.create(path, "pw"); v.add("A", "cwd-secret-123456")

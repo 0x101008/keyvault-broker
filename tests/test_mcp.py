@@ -5,6 +5,12 @@ from keyvault.mcp import TOOLS
 class MCPTests(unittest.TestCase):
     def test_tools_have_no_reveal(self):
         names = {t["name"] for t in TOOLS}; self.assertNotIn("reveal", names); self.assertNotIn("get", names)
+
+    def test_malformed_request_returns_safe_error(self):
+        proc = subprocess.run([sys.executable, "-m", "keyvault.mcp"], input="{not-json}\n", text=True,
+                              capture_output=True, env=os.environ.copy())
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(proc.stdout, "")
     def test_mcp_subprocess(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "v.json"
