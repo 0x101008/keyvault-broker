@@ -88,6 +88,10 @@ class Redactor:
             variants |= {_b64(raw), base64.b64encode(raw).decode()}
             variants |= {urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)}
             variants |= {raw.hex(), raw.hex().upper()}
+            escaped = json.dumps(value, ensure_ascii=False)[1:-1]
+            variants.add(escaped)
+            if len(value) >= 8:
+                variants |= {value.lower(), value.upper()}
             # Keep short values out of broad replacement to avoid corrupting normal text.
             for variant in variants:
                 if variant == value or len(variant) >= 8:

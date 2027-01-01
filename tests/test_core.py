@@ -81,6 +81,14 @@ class CoreTests(unittest.TestCase):
         self.assertNotIn(value, redacted)
         self.assertNotIn(value.encode().hex(), redacted)
 
+    def test_redactor_json_escape_and_case_variants(self):
+        from keyvault.core import Redactor
+        value = 'json-秘密-123456'
+        escaped = __import__('json').dumps(value, ensure_ascii=False)[1:-1]
+        redacted = Redactor({'A': value}).redact(escaped + ' ' + value.upper())
+        self.assertNotIn(escaped, redacted)
+        self.assertNotIn(value.upper(), redacted)
+
     def test_list_public_has_policy_without_value(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "v.json"; v = Vault.create(path, "pw"); v.add("A", "metadata-secret-123456", allow_http=False)
