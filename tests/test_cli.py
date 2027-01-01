@@ -34,6 +34,18 @@ class CLITests(unittest.TestCase):
             self.assertNotIn("cli-fake-value", listed.stdout)
             self.assertIn("TOKEN", listed.stdout)
 
+    def test_import_from_env_excludes_master_password(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = os.environ.copy(); env["KEYVAULT_PATH"] = str(root / "vault.json"); env["KEYVAULT_PASSWORD"] = "cli-test-password"; env["KV_FAKE_TOKEN"] = "env-fake-value-123456"
+            proc = subprocess.run([sys.executable, "-m", "keyvault.cli", "init"], env=env, text=True, capture_output=True)
+            self.assertEqual(proc.returncode, 0)
+            proc = subprocess.run([sys.executable, "-m", "keyvault.cli", "import-env", "--from-env"], env=env, text=True, capture_output=True)
+            self.assertEqual(proc.returncode, 0)
+            listed = subprocess.run([sys.executable, "-m", "keyvault.cli", "list"], env=env, text=True, capture_output=True)
+            self.assertIn("KV_FAKE_TOKEN", listed.stdout)
+            self.assertNotIn("KEYVAULT_PASSWORD", listed.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

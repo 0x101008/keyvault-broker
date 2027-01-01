@@ -85,7 +85,8 @@ def main(argv=None):
         elif args.action == "remove": vault = _vault(args); vault.remove(args.name); print("removed")
         elif args.action == "import-env":
             if args.from_env:
-                values = {k: v for k, v in os.environ.items() if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", k) and v}
+                reserved = {"KEYVAULT_PASSWORD", "KEYVAULT_PATH", "PYTHONPATH", "PYTHONHOME"}
+                values = {k: v for k, v in os.environ.items() if k not in reserved and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", k) and v}
             elif args.source:
                 values = _read_dotenv(args.source)
             else:

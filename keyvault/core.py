@@ -70,6 +70,7 @@ class Secret:
     def public(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description, "purpose": self.purpose,
                 "commands": self.commands or [], "domains": self.domains or [],
+                "allowed_commands": self.commands or [], "allowed_hosts": self.domains or [],
                 "require_confirm": self.require_confirm, "allow_http": self.allow_http,
                 "allow_exec": self.allow_exec, "expires_at": self.expires_at,
                 "available": self.enabled and (self.expires_at is None or time.time() < self.expires_at)}
