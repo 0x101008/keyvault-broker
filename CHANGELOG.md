@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - unreleased
+## 0.2.0 - 2027-01-01
 
 * Added kv plugin install for Claude, Codex, Cursor, OpenCode, Copilot, and generic MCP configurations.
 * Installer merges configuration idempotently, creates timestamped backups, and supports --dry-run without writing secrets.
