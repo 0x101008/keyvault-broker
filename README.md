@@ -1,4 +1,6 @@
-﻿# KeyVault Broker
+# KeyVault Broker
+
+> Published: https://github.com/0x101008/keyvault-broker · Release v0.1.0: https://github.com/0x101008/keyvault-broker/releases/tag/v0.1.0 · `pip install keyvault_broker-0.1.0-py3-none-any.whl` (wheel attached to the release)
 
 KeyVault is a small Python 3.12 secret broker for AI coding harnesses. It lets a command or HTTP request use credentials while MCP/CLI responses are redacted and no `get`/`reveal` tool exists.
 
