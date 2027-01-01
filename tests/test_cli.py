@@ -46,6 +46,10 @@ class CLITests(unittest.TestCase):
             self.assertIn("KV_FAKE_TOKEN", listed.stdout)
             self.assertNotIn("KEYVAULT_PASSWORD", listed.stdout)
 
+    def test_external_dotenv_parser_stays_in_memory(self):
+        from keyvault.cli import _parse_dotenv_text
+        self.assertEqual(_parse_dotenv_text("A=fake-value\nexport B='other-fake'\n"), {"A": "fake-value", "B": "other-fake"})
+
 
 if __name__ == "__main__":
     unittest.main()

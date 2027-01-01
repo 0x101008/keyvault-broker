@@ -37,6 +37,53 @@ def _read_dotenv(path: Path) -> dict[str, str]:
         values[name] = value
     return values
 
+
+def _parse_dotenv_text(text: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"): continue
+        if line.startswith("export "): line = line[7:].lstrip()
+        if "=" not in line: raise VaultError(f"invalid dotenv line {number}")
+        name, value = (part.strip() for part in line.split("=", 1))
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", name): raise VaultError(f"invalid dotenv name on line {number}")
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'": value = value[1:-1]
+        values[name] = value
+    return values
+
+
+def _external_import(provider: str, item: str | None = None, project: str | None = None) -> dict[str, str]:
+    binary = {"1password": "op", "doppler": "doppler", "bitwarden": "bw"}[provider]
+    if shutil.which(binary) is None:
+        raise VaultError(f"{provider} CLI not found ({binary}); install it and authenticate, then retry")
+    try:
+        if provider == "1password":
+            if not item: raise VaultError("1Password import requires --item")
+            completed = subprocess.run([binary, "item", "get", item, "--format", "json"], capture_output=True, text=True, timeout=30, check=True)
+            document = json.loads(completed.stdout)
+            values = {}
+            for field in document.get("fields", []):
+                label = field.get("label") or field.get("id")
+                value = field.get("value")
+                if label and isinstance(value, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", label): values[label] = value
+            return values
+        if provider == "doppler":
+            command = [binary, "secrets", "download", "--no-file", "--format", "env"]
+            if project: command.extend(["--project", project])
+            completed = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)
+            return _parse_dotenv_text(completed.stdout)
+        completed = subprocess.run([binary, "list", "items", "--format", "json"], capture_output=True, text=True, timeout=30, check=True)
+        values = {}
+        for entry in json.loads(completed.stdout):
+            name = entry.get("name")
+            password = (entry.get("login") or {}).get("password")
+            if name and isinstance(password, str) and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", name): values[name] = password
+        return values
+    except VaultError:
+        raise
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError) as exc:
+        raise VaultError(f"{provider} import failed; check CLI authentication and selection") from exc
+
 def build_parser():
     p = argparse.ArgumentParser(prog="kv", description="KeyVault zero-plaintext secret broker")
     p.add_argument("--vault", help="vault path (default ~/.keyvault/vault.json)")
@@ -57,7 +104,7 @@ def build_parser():
     impenv = sub.add_parser("import-env", help="import a dotenv file or current environment")
     impenv.add_argument("source", nargs="?", type=Path); impenv.add_argument("--from-env", action="store_true")
     imp = sub.add_parser("import", help="import from an external secret-manager CLI")
-    imp.add_argument("--from-1password", action="store_true"); imp.add_argument("--from-doppler", action="store_true"); imp.add_argument("--from-bitwarden", action="store_true")
+    imp.add_argument("--from-1password", action="store_true"); imp.add_argument("--from-doppler", action="store_true"); imp.add_argument("--from-bitwarden", action="store_true"); imp.add_argument("--item"); imp.add_argument("--project")
     export = sub.add_parser("export", help="write an encrypted vault backup")
     export.add_argument("--encrypted", action="store_true", required=True); export.add_argument("output", type=Path)
     policy = sub.add_parser("policy", help="show or update secret policy")
@@ -97,10 +144,10 @@ def main(argv=None):
             providers = [("1password", "op", args.from_1password), ("doppler", "doppler", args.from_doppler), ("bitwarden", "bw", args.from_bitwarden)]
             selected = [(name, binary) for name, binary, enabled in providers if enabled]
             if len(selected) != 1: raise VaultError("select exactly one adapter: --from-1password, --from-doppler, or --from-bitwarden")
-            name, binary = selected[0]
-            if shutil.which(binary) is None:
-                raise VaultError(f"{name} CLI not found ({binary}); install it and authenticate, then retry")
-            raise VaultError(f"{name} adapter requires an authenticated CLI export format; use kv import-env with its dotenv export")
+            name, _ = selected[0]
+            values = _external_import(name, args.item, args.project)
+            count = _vault(args, create=True).import_mapping(values, f"import:{name}")
+            print(json.dumps({"imported": count, "provider": name}, ensure_ascii=False))
         elif args.action == "export":
             password = getpass.getpass("Backup password: ")
             _vault(args).export_encrypted(args.output, password)
