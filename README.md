@@ -1,6 +1,6 @@
 # KeyVault Broker
 
-> Published: https://github.com/0x101008/keyvault-broker · Release v0.1.0: https://github.com/0x101008/keyvault-broker/releases/tag/v0.1.0 · `pip install keyvault_broker-0.1.0-py3-none-any.whl` (wheel attached to the release)
+> Published: https://github.com/0x101008/keyvault-broker · Release v0.2.0: https://github.com/0x101008/keyvault-broker/releases/tag/v0.2.0
 
 KeyVault is a small Python 3.12 secret broker for AI coding harnesses. It lets a command or HTTP request use credentials while MCP/CLI responses are redacted and no `get`/`reveal` tool exists.
 
@@ -23,7 +23,7 @@ Configure the MCP server with the examples in `integrations/`.
 
 ## Commands and tools
 
-CLI commands include `add`, `set`, `remove`, `list`, `run`, `http`, `audit`, and `rotate`. The MCP server exposes only `list_secrets`, `exec`, `http`, `audit_tail`, and `help`.
+CLI commands include `init`, `doctor`, `plugin install`, `add`, `set`, `remove`, `list`, `run`, `http`, `audit verify`, `import-env`, `export --encrypted`, `policy`, and `rotate`. The MCP server exposes only `list_secrets`, `exec`, `http`, `audit_tail`, and `help`.
 
 `run` injects selected secrets into a child environment and captures stdout/stderr with exact, URL-encoded, and base64 redaction. `http` accepts `{{secret:NAME}}` in URL, headers, and JSON/text bodies, calls the endpoint inside the broker, and redacts the response.
 
@@ -41,3 +41,9 @@ python demo.py
 ```
 
 Pytest is optional. The tests use only the Python standard library and a local mock HTTP server.
+
+
+Use `kv plugin install --harness claude|codex|cursor|opencode|copilot|generic`
+to merge MCP configuration with a backup and `--dry-run` preview. See
+`docs/INTEGRATION-HARNESSES.md` and `docs/USAGE-v0.2.md` for setup, policy,
+encrypted backup, and provider adapter guidance.

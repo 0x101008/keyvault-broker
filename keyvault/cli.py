@@ -8,6 +8,9 @@ def _vault(args, create=False):
     path = Path(args.vault or DEFAULT_PATH)
     password = os.environ.get("KEYVAULT_PASSWORD")
     if password is None:
+        from . import dpapi
+        password = dpapi.load(path.with_suffix(path.suffix + ".dpapi"))
+    if password is None:
         password = getpass.getpass("Master password: ")
     if create and not path.exists(): return Vault.create(path, password)
     return Vault(path, password)
@@ -44,10 +47,12 @@ def build_parser():
     sub.add_parser("list")
     sub.add_parser("init", help="create an encrypted vault if it does not exist")
     sub.add_parser("doctor", help="check vault, permissions, audit chain, and MCP availability")
-    run = sub.add_parser("run"); run.add_argument("--secret", action="append", dest="secrets"); run.add_argument("--confirm", action="store_true"); run.add_argument("--timeout", type=float, default=120); run.add_argument("command", nargs=argparse.REMAINDER)
+    run = sub.add_parser("run"); run.add_argument("--secret", action="append", dest="secrets"); run.add_argument("--confirm", action="store_true"); run.add_argument("--timeout", type=float, default=120); run.add_argument("--cwd"); run.add_argument("--env", action="append", dest="env_allowlist"); run.add_argument("command", nargs=argparse.REMAINDER)
     http = sub.add_parser("http"); http.add_argument("method"); http.add_argument("url"); http.add_argument("--header", action="append", default=[]); http.add_argument("--body"); http.add_argument("--secret", action="append", dest="secrets"); http.add_argument("--timeout", type=float, default=30)
     audit = sub.add_parser("audit"); audit.add_argument("subaction", nargs="?", choices=["verify"]); audit.add_argument("--tail", type=int, default=20)
     sub.add_parser("mcp", help="run the stdio MCP server")
+    unlock = sub.add_parser("unlock", help="store the current-user DPAPI auto-unlock token")
+    unlock.add_argument("--dpapi", action="store_true", required=True)
     rotate = sub.add_parser("rotate"); rotate.add_argument("name"); rotate.add_argument("--length", type=int, default=32)
     impenv = sub.add_parser("import-env", help="import a dotenv file or current environment")
     impenv.add_argument("source", nargs="?", type=Path); impenv.add_argument("--from-env", action="store_true")
@@ -116,6 +121,12 @@ def main(argv=None):
             if not password: raise VaultError("master password cannot be empty")
             Vault.create(path, password)
             print(json.dumps({"path": str(path), "created": True}, ensure_ascii=False))
+        elif args.action == "unlock":
+            from . import dpapi
+            path = Path(args.vault or DEFAULT_PATH)
+            password = os.environ.get("KEYVAULT_PASSWORD") or getpass.getpass("Master password: ")
+            dpapi.save(path.with_suffix(path.suffix + ".dpapi"), password)
+            print(json.dumps({"path": str(path.with_suffix(path.suffix + ".dpapi")), "dpapi": True}, ensure_ascii=False))
         elif args.action == "doctor":
             path = Path(args.vault or DEFAULT_PATH)
             report = {"path": str(path), "exists": path.exists(), "readable": False,
@@ -161,7 +172,7 @@ def main(argv=None):
         elif args.action == "run":
             command = args.command
             if command and command[0] == "--": command = command[1:]
-            code, out, err = _vault(args).run(command, args.secrets, args.confirm, args.timeout)
+            code, out, err = _vault(args).run(command, args.secrets, args.confirm, args.timeout, args.cwd, args.env_allowlist)
             sys.stdout.write(out); sys.stderr.write(err); return code
         elif args.action == "http":
             headers = dict(x.split("=", 1) for x in args.header if "=" in x)

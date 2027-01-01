@@ -258,7 +258,8 @@ class Vault:
         return cls._names_from_template(value) if isinstance(value, str) else []
 
     def run(self, command: Sequence[str], names: Sequence[str] | None = None, confirm: bool = False,
-            timeout: float = 120) -> tuple[int, str, str]:
+            timeout: float = 120, cwd: str | Path | None = None,
+            env_allowlist: Sequence[str] | None = None) -> tuple[int, str, str]:
         if not command:
             raise VaultError("command is required")
         self._load()
@@ -266,9 +267,17 @@ class Vault:
         selected = list(names or self._secrets.keys())
         self._check(selected, command=executable, confirm=confirm, operation="exec")
         env = os.environ.copy()
+        if env_allowlist is not None:
+            safe_base = {key for key in ("PATH", "SYSTEMROOT", "WINDIR", "HOME", "USERPROFILE", "TMP", "TEMP") if key in env}
+            allowed = safe_base | {str(key) for key in env_allowlist}
+            env = {key: value for key, value in env.items() if key in allowed}
         env.update({name: self._secrets[name].value for name in selected})
+        workdir = Path(cwd).expanduser() if cwd else None
+        if workdir is not None and (not workdir.exists() or not workdir.is_dir()):
+            raise VaultError("cwd must be an existing directory")
         try:
-            proc = subprocess.run(list(command), env=env, capture_output=True, timeout=timeout, text=False, check=False)
+            proc = subprocess.run(list(command), env=env, cwd=str(workdir) if workdir else None,
+                                  capture_output=True, timeout=timeout, text=False, check=False)
             redactor = Redactor(self.values())
             out, err = redactor.redact(proc.stdout)[:MAX_OUTPUT], redactor.redact(proc.stderr)[:MAX_OUTPUT]
             self._audit("exec", selected, executable, "ok" if proc.returncode == 0 else f"exit:{proc.returncode}")

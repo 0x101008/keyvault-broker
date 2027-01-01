@@ -87,4 +87,10 @@ class CoreTests(unittest.TestCase):
             row = v.list_public()[0]
             self.assertFalse(row["allow_http"]); self.assertNotIn("metadata-secret", json.dumps(row))
 
+    def test_exec_cwd_and_env_allowlist(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); path = root / "v.json"; v = Vault.create(path, "pw"); v.add("A", "cwd-secret-123456")
+            code, out, _ = v.run([sys.executable, "-c", "import os; print(os.getcwd()); print(os.getenv('UNLIKELY_KEY'))"], ["A"], cwd=root, env_allowlist=[])
+            self.assertEqual(code, 0); self.assertIn(str(root), out); self.assertIn("None", out)
+
 if __name__ == "__main__": unittest.main()
