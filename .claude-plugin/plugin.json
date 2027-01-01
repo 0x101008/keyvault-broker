@@ -1,0 +1,6 @@
+﻿{
+  "name": "keyvault-broker",
+  "version": "0.1.0",
+  "description": "Use secrets through a redacting broker without revealing plaintext",
+  "author": {"name": "KeyVault contributors"}
+}

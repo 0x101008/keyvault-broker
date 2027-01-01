@@ -1,0 +1,9 @@
+﻿{
+  "mcpServers": {
+    "keyvault": {
+      "command": "python",
+      "args": ["-m", "keyvault.mcp"],
+      "env": {"KEYVAULT_PATH": "${HOME}/.keyvault/vault.json", "KEYVAULT_PASSWORD": "${KEYVAULT_PASSWORD}"}
+    }
+  }
+}

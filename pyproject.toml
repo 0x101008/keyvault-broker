@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keyvault-broker"
+version = "0.1.0"
+description = "Secret broker that lets AI harnesses use secrets without receiving plaintext"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {file = "LICENSE"}
+dependencies = ["cryptography>=42"]
+
+[project.scripts]
+kv = "keyvault.cli:main"
+keyvault-mcp = "keyvault.mcp:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+include = ["keyvault*"]
