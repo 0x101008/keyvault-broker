@@ -158,6 +158,8 @@ def main(argv=None):
                 valid, detail = vault.audit_verify(); print(json.dumps({"valid": valid, "detail": detail}, ensure_ascii=False)); return 0 if valid else 2
             print(json.dumps(vault.audit_tail(args.tail), ensure_ascii=False, indent=2))
         elif args.action == "mcp":
+            if args.vault:
+                os.environ["KEYVAULT_PATH"] = str(args.vault)
             from . import mcp
             mcp.main(); return 0
         elif args.action == "rotate": print(json.dumps(_vault(args).rotate(args.name, args.length), ensure_ascii=False))
