@@ -35,3 +35,16 @@ kv plugin install --harness claude
 Supported profiles are `claude`, `codex`, `cursor`, `opencode`, `copilot`, and
 `generic`. See [docs/INTEGRATION-HARNESSES.md](docs/INTEGRATION-HARNESSES.md)
 for paths and portable-home examples.
+
+The repository also includes one-command setup scripts. They install the local
+package, create a vault through the interactive `kv init` prompt, configure the
+generic MCP profile, and run `kv doctor`. Add `--dry-run` to the PowerShell
+script or shell script to avoid writing anything.
+
+```powershell
+./scripts/install.ps1 -DryRun
+```
+
+```bash
+bash scripts/install.sh --dry-run
+```

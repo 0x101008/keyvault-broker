@@ -63,11 +63,16 @@ class Secret:
     domains: list[str] | None = None
     require_confirm: bool = False
     enabled: bool = True
+    allow_http: bool = True
+    allow_exec: bool = True
+    expires_at: float | None = None
 
     def public(self) -> dict[str, Any]:
         return {"name": self.name, "description": self.description, "purpose": self.purpose,
                 "commands": self.commands or [], "domains": self.domains or [],
-                "require_confirm": self.require_confirm, "available": self.enabled}
+                "require_confirm": self.require_confirm, "allow_http": self.allow_http,
+                "allow_exec": self.allow_exec, "expires_at": self.expires_at,
+                "available": self.enabled and (self.expires_at is None or time.time() < self.expires_at)}
 
 
 class Redactor:
@@ -81,6 +86,7 @@ class Redactor:
             raw = value.encode()
             variants |= {_b64(raw), base64.b64encode(raw).decode()}
             variants |= {urllib.parse.quote(value, safe=""), urllib.parse.quote_plus(value)}
+            variants |= {raw.hex(), raw.hex().upper()}
             # Keep short values out of broad replacement to avoid corrupting normal text.
             for variant in variants:
                 if variant == value or len(variant) >= 8:
@@ -164,7 +170,9 @@ class Vault:
         self._load()
         payload = {"secrets": {name: {"value": s.value, "description": s.description, "purpose": s.purpose,
                                      "commands": s.commands, "domains": s.domains,
-                                     "require_confirm": s.require_confirm, "enabled": s.enabled}
+                                     "require_confirm": s.require_confirm, "enabled": s.enabled,
+                                     "allow_http": s.allow_http, "allow_exec": s.allow_exec,
+                                     "expires_at": s.expires_at}
                               for name, s in self._secrets.items()}, "audit_prev": self._audit_prev}
         self._write(payload)
 
@@ -211,12 +219,19 @@ class Vault:
     def values(self) -> dict[str, str]:
         self._load(); return {name: s.value for name, s in self._secrets.items() if s.enabled}
 
-    def _check(self, names: Sequence[str], command: str | None = None, domain: str | None = None, confirm: bool = False) -> None:
+    def _check(self, names: Sequence[str], command: str | None = None, domain: str | None = None,
+               confirm: bool = False, operation: str | None = None) -> None:
         self._load()
         for name in names:
             if name not in self._secrets or not self._secrets[name].enabled:
                 raise PolicyError(f"secret unavailable: {name}")
             s = self._secrets[name]
+            if s.expires_at is not None and time.time() >= s.expires_at:
+                raise PolicyError(f"secret expired: {name}")
+            if operation == "exec" and not s.allow_exec:
+                raise PolicyError(f"exec not allowed for secret: {name}")
+            if operation == "http" and not s.allow_http:
+                raise PolicyError(f"HTTP not allowed for secret: {name}")
             if s.require_confirm and not confirm:
                 raise PolicyError(f"confirmation required for secret: {name}")
             if command and s.commands and not any(command == x or command.startswith(x + " ") for x in s.commands):
@@ -249,7 +264,7 @@ class Vault:
         self._load()
         executable = Path(command[0]).name
         selected = list(names or self._secrets.keys())
-        self._check(selected, command=executable, confirm=confirm)
+        self._check(selected, command=executable, confirm=confirm, operation="exec")
         env = os.environ.copy()
         env.update({name: self._secrets[name].value for name in selected})
         try:
@@ -274,7 +289,7 @@ class Vault:
         selected = list(dict.fromkeys(names or inferred))
         if not selected and names is None:
             selected = []
-        self._check(selected, domain=url)
+        self._check(selected, domain=url, operation="http")
         values = self.values()
         def expand(item: Any) -> Any:
             if isinstance(item, dict): return {k: expand(v) for k, v in item.items()}
@@ -313,4 +328,86 @@ class Vault:
         if not ap.exists(): return []
         rows = [json.loads(line) for line in ap.read_text(encoding="utf-8").splitlines() if line.strip()]
         return rows[-limit:]
+
+    def audit_verify(self) -> tuple[bool, str]:
+        """Verify the external audit JSONL hash chain without exposing values."""
+        ap = self.path.with_suffix(self.path.suffix + ".audit.jsonl")
+        if not ap.exists():
+            return True, "audit log is empty"
+        previous = "0" * 64
+        try:
+            lines = [line for line in ap.read_text(encoding="utf-8").splitlines() if line.strip()]
+            for number, line in enumerate(lines, 1):
+                entry = json.loads(line)
+                if not isinstance(entry, dict) or entry.get("prev_hash") != previous:
+                    return False, f"audit chain link {number} is invalid"
+                digest = entry.get("hash")
+                if not isinstance(digest, str):
+                    return False, f"audit entry {number} has no hash"
+                unsigned = {key: value for key, value in entry.items() if key != "hash"}
+                expected = hashlib.sha256(json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                if digest != expected:
+                    return False, f"audit entry {number} hash mismatch"
+                previous = digest
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            return False, "audit log is unreadable"
+        return True, f"audit chain valid ({len(lines)} entries)"
+
+    def import_mapping(self, values: Mapping[str, str], source: str = "import") -> int:
+        """Import names and values without returning values to the caller."""
+        count = 0
+        for name, value in values.items():
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,127}", name):
+                raise VaultError(f"invalid secret name: {name}")
+            if name in self._secrets:
+                self.set(name, value)
+            else:
+                self.add(name, value)
+            count += 1
+        self._audit(source, list(values), result="ok") if values else None
+        return count
+
+    def rotate(self, name: str, length: int = 32) -> dict[str, Any]:
+        self._load()
+        if name not in self._secrets:
+            raise VaultError("secret not found")
+        if length < 16 or length > 4096:
+            raise VaultError("rotation length must be between 16 and 4096")
+        value = pysecrets.token_urlsafe(length)
+        self.set(name, value)
+        self._audit("rotate", [name])
+        return {"name": name, "length": len(value), "fingerprint": hashlib.sha256(value.encode()).hexdigest()[:16]}
+
+    def update_policy(self, name: str, **updates: Any) -> dict[str, Any]:
+        self._load()
+        if name not in self._secrets:
+            raise VaultError("secret not found")
+        current = self._secrets[name]
+        expires_at = current.expires_at
+        if "ttl" in updates and updates["ttl"] is not None:
+            ttl = float(updates["ttl"])
+            if ttl < 0: raise VaultError("ttl cannot be negative")
+            expires_at = time.time() + ttl if ttl else None
+        self._secrets[name] = Secret(name=name, value=current.value, description=current.description,
+                                     purpose=current.purpose, commands=updates.get("commands", current.commands),
+                                     domains=updates.get("domains", current.domains),
+                                     require_confirm=updates.get("require_confirm", current.require_confirm),
+                                     enabled=updates.get("enabled", current.enabled),
+                                     allow_http=updates.get("allow_http", current.allow_http),
+                                     allow_exec=updates.get("allow_exec", current.allow_exec),
+                                     expires_at=expires_at)
+        self._save(); self._audit("policy", [name])
+        return self._secrets[name].public()
+
+    def export_encrypted(self, target: Path, password: str) -> None:
+        """Write a separately encrypted backup, never returning plaintext."""
+        self._load()
+        if not password:
+            raise VaultError("backup password cannot be empty")
+        backup = Vault.create(Path(target), password)
+        for secret in self._secrets.values():
+            backup.add(secret.name, secret.value, description=secret.description, purpose=secret.purpose,
+                       commands=secret.commands, domains=secret.domains, require_confirm=secret.require_confirm,
+                       enabled=secret.enabled, allow_http=secret.allow_http, allow_exec=secret.allow_exec,
+                       expires_at=secret.expires_at)
 

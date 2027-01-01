@@ -43,4 +43,48 @@ class CoreTests(unittest.TestCase):
             self.assertTrue(rows); self.assertTrue(all("fake-token" not in json.dumps(row) for row in rows))
             for previous, current in zip(rows, rows[1:]): self.assertEqual(current["prev_hash"], previous["hash"])
 
+    def test_audit_verify_detects_tamper(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = make(Path(d)); v = Vault(path, "pw"); v.list_public()
+            audit = path.with_suffix(path.suffix + ".audit.jsonl")
+            audit.write_text(audit.read_text().replace('"result":"ok"', '"result":"tampered"', 1), encoding="utf-8")
+            valid, detail = v.audit_verify()
+            self.assertFalse(valid); self.assertIn("hash", detail)
+
+    def test_import_rotate_and_encrypted_export(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d); path = root / "v.json"; v = Vault.create(path, "pw")
+            self.assertEqual(v.import_mapping({"A": "imported-value"}), 1)
+            result = v.rotate("A", 20)
+            self.assertEqual(result["name"], "A"); self.assertEqual(result["length"], 27)
+            backup = root / "backup.json"; v.export_encrypted(backup, "backup-pw")
+            self.assertEqual(Vault(backup, "backup-pw").list_public()[0]["name"], "A")
+            self.assertNotIn("imported-value", backup.read_text(encoding="utf-8"))
+
+    def test_policy_blocks_exec_and_http(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "v.json"; v = Vault.create(path, "pw")
+            v.add("A", "policy-secret-123456", allow_exec=False, allow_http=False)
+            with self.assertRaises(PolicyError): v.run([sys.executable, "-c", "print(1)"], ["A"])
+            with self.assertRaises(PolicyError): v.http("GET", "https://example.invalid/", names=["A"])
+
+    def test_policy_ttl_expires(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "v.json"; v = Vault.create(path, "pw")
+            v.add("A", "ttl-secret-123456", expires_at=0)
+            with self.assertRaises(PolicyError): v.run([sys.executable, "-c", "print(1)"], ["A"])
+
+    def test_redactor_encoded_variants(self):
+        from keyvault.core import Redactor
+        value = "secret-value-123456"
+        redacted = Redactor({"A": value}).redact(value + " " + value.encode().hex() + " " + __import__('base64').b64encode(value.encode()).decode())
+        self.assertNotIn(value, redacted)
+        self.assertNotIn(value.encode().hex(), redacted)
+
+    def test_list_public_has_policy_without_value(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "v.json"; v = Vault.create(path, "pw"); v.add("A", "metadata-secret-123456", allow_http=False)
+            row = v.list_public()[0]
+            self.assertFalse(row["allow_http"]); self.assertNotIn("metadata-secret", json.dumps(row))
+
 if __name__ == "__main__": unittest.main()

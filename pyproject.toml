@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keyvault-broker"
-version = "0.1.0"
+version = "0.2.0"
 description = "Secret broker that lets AI harnesses use secrets without receiving plaintext"
 readme = "README.md"
 requires-python = ">=3.12"
 license = {file = "LICENSE"}
+keywords = ["secrets", "mcp", "redaction", "ai-harness"]
+classifiers = ["Development Status :: 4 - Beta", "License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3"]
+urls = {Homepage = "https://github.com/0x101008/keyvault-broker", Repository = "https://github.com/0x101008/keyvault-broker", Issues = "https://github.com/0x101008/keyvault-broker/issues"}
 dependencies = ["cryptography>=42"]
 
 [project.scripts]

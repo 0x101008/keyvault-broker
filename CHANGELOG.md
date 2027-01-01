@@ -5,6 +5,7 @@
 * Added kv plugin install for Claude, Codex, Cursor, OpenCode, Copilot, and generic MCP configurations.
 * Installer merges configuration idempotently, creates timestamped backups, and supports --dry-run without writing secrets.
 * Added offline installer tests and harness integration documentation.
+* Added `kv init`, `kv doctor`, `kv mcp`, `kv audit verify`, and PowerShell/bash setup scripts.
 
 ## 0.1.0 - 2027-01-01
 
