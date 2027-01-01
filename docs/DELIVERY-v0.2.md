@@ -38,4 +38,6 @@ dotenv/environment import, rotation, policy metadata, optional Windows DPAPI,
 and safe provider adapter errors when `op`, `doppler`, or `bw` is unavailable.
 Real provider accounts, macOS/Linux DPAPI equivalents, and GUI clicks inside
 each harness were not exercised. The v0.2.0 wheel and sdist were built, tagged,
-uploaded, and verified on the GitHub release page.
+uploaded, and verified on the GitHub release page. Idle auto-lock timers and
+full Windows ACL inspection are not implemented in this iteration. Windows
+DPAPI remains an opt-in current-user credential blob.
