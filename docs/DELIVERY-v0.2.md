@@ -37,5 +37,5 @@ The v0.2 package includes six harness configuration profiles, encrypted backup,
 dotenv/environment import, rotation, policy metadata, optional Windows DPAPI,
 and safe provider adapter errors when `op`, `doppler`, or `bw` is unavailable.
 Real provider accounts, macOS/Linux DPAPI equivalents, and GUI clicks inside
-each harness were not exercised. The release process still needs the final
-wheel/sdist build, tag, GitHub release upload, and asset-page verification.
+each harness were not exercised. The v0.2.0 wheel and sdist were built, tagged,
+uploaded, and verified on the GitHub release page.
