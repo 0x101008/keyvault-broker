@@ -103,6 +103,24 @@ class Redactor:
             text = pattern.sub(replacement, text)
         return text
 
+    def stream(self, chunks: Sequence[str | bytes]) -> list[str]:
+        """Redact chunked output while preserving matches split across boundaries."""
+        # Keep a full longest pattern. A match can begin at the first byte of a
+        # chunk and finish in a later chunk, so retaining only len-1 is unsafe
+        # when the pending buffer is exactly one secret long.
+        overlap = max((len(pattern.pattern) for pattern, _ in self.patterns), default=1)
+        pending = ""
+        result: list[str] = []
+        for chunk in chunks:
+            pending += chunk.decode("utf-8", "replace") if isinstance(chunk, bytes) else str(chunk)
+            if len(pending) <= overlap:
+                continue
+            emit, pending = pending[:-overlap] if overlap else pending, pending[-overlap:] if overlap else ""
+            result.append(self.redact(emit))
+        if pending:
+            result.append(self.redact(pending))
+        return result
+
 
 class Vault:
     def __init__(self, path: Path = DEFAULT_PATH, password: str | None = None):

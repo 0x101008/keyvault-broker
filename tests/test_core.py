@@ -94,6 +94,14 @@ class CoreTests(unittest.TestCase):
         self.assertNotIn(escaped, redacted)
         self.assertNotIn(value.upper(), redacted)
 
+    def test_redactor_stream_boundary(self):
+        from keyvault.core import Redactor
+        value = "boundary-secret-123456"
+        chunks = [value[:8], value[8:17], value[17:]]
+        output = "".join(Redactor({"A": value}).stream(chunks))
+        self.assertNotIn(value, output)
+        self.assertIn("[REDACTED:A]", output)
+
     def test_list_public_has_policy_without_value(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "v.json"; v = Vault.create(path, "pw"); v.add("A", "metadata-secret-123456", allow_http=False)
